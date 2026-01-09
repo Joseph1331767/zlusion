@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asteroid Z-Plane Rotation (Modular)</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: #050508;
+            color: #ececf1;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #controls {
+            width: 320px;
+            background: rgba(15, 15, 25, 0.95);
+            backdrop-filter: blur(20px);
+            padding: 24px;
+            overflow-y: auto;
+            border-right: 1px solid rgba(0, 217, 255, 0.2);
+            z-index: 10;
+        }
+
+        h1 {
+            font-size: 18px;
+            margin-bottom: 4px;
+            color: #00d9ff;
+            letter-spacing: -0.5px;
+        }
+
+        .subtitle {
+            font-size: 11px;
+            color: #707085;
+            margin-bottom: 24px;
+        }
+
+        h2 {
+            font-size: 12px;
+            margin: 24px 0 12px 0;
+            color: #ff6b9d;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 12px;
+            color: #b0b0cc;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 4px;
+            background: #1a1a2e;
+            border-radius: 2px;
+            -webkit-appearance: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            background: #00d9ff;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(0, 217, 255, 0.8);
+        }
+
+        select {
+            width: 100%;
+            background: #1a1a2e;
+            color: #00d9ff;
+            border: 1px solid #333;
+            padding: 5px;
+            border-radius: 4px;
+        }
+
+        .value-display {
+            float: right;
+            color: #00d9ff;
+            font-weight: 600;
+            font-family: monospace;
+        }
+
+        button {
+            width: 100%;
+            padding: 10px;
+            background: rgba(255, 107, 157, 0.1);
+            border: 1px solid #ff6b9d;
+            color: #ff6b9d;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 8px;
+        }
+
+        button:hover {
+            background: #ff6b9d;
+            color: white;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .file-label {
+            display: block;
+            padding: 10px;
+            background: rgba(0, 217, 255, 0.05);
+            border: 1px dashed rgba(0, 217, 255, 0.3);
+            color: #00d9ff;
+            text-align: center;
+            font-size: 11px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-bottom: 12px;
+        }
+
+        #canvas-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+            position: relative;
+        }
+
+        canvas {
+            max-width: 95%;
+            max-height: 95%;
+            filter: drop-shadow(0 0 40px rgba(0, 217, 255, 0.1));
+            image-rendering: pixelated;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="controls">
+        <h1>Astero-Z Modular</h1>
+        <p class="subtitle">Updated to use Zlusion Library (Shared Core)</p>
+
+        <h2>Assets</h2>
+        <label class="file-label" for="albedoFile">📁 Load Albedo (RGBA)</label>
+        <input type="file" id="albedoFile" accept="image/*">
+        <button onclick="window.generateSampleAsteroid()">Generate Test Subject</button>
+
+        <h2>Rotation Physics</h2>
+        <div class="control-group">
+            <label>Loop Mode</label>
+            <select id="loopMode">
+                <option value="0">Loop</option>
+                <option value="1">PingPong (Bounce)</option>
+                <option value="2">Clamp</option>
+            </select>
+        </div>
+        <button onclick="toggleDebug()">DEBUG GRID</button>
+        <button onclick="toggleAxis()">SHOW AXIS</button>
+        <button onclick="toggleProfile()">PROFILE DISTORTION</button>
+        <button onclick="resetParams()">RESET</button>
+        <div class="control-group">
+            <label>Z-Angle <span class="value-display" id="angleVal">0°</span></label>
+            <input type="range" id="angle" min="0" max="360" value="0" step="1">
+        </div>
+        <div class="control-group">
+            <label>Spin Speed <span class="value-display" id="speedVal">0.0</span></label>
+            <input type="range" id="animSpeed" min="0" max="100" value="0" step="1">
+        </div>
+
+        <h2>Geometry & Blending</h2>
+        <div class="control-group">
+            <label>Blend Mode</label>
+            <select id="blendMode">
+                <option value="0">Step (No Filtering)</option>
+                <option value="1">Linear (Standard)</option>
+                <option value="2" selected>Smoothstep (Organic)</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>
+                Ping-Pong shift
+                <input type="checkbox" id="ppShift">
+                <span style="color:#666; font-size:10px;">(Colorshift on return)</span>
+            </label>
+        </div>
+
+        <div class="control-group">
+            <label>Strip Width <span class="value-display" id="stripDensityVal">1 px</span></label>
+            <input type="range" id="stripDensity" min="1" max="10" value="1" step="1">
+        </div>
+
+        <div class="control-group">
+            <label>Circular Warp <span class="value-display" id="warpVal">1.0</span></label>
+            <input type="range" id="warpFactor" min="0" max="200" value="100">
+        </div>
+
+        <h2>Asymmetry Bias</h2>
+        <div class="control-group">
+            <label>Mirror Shift <span class="value-display" id="mirrorVal">1.0</span></label>
+            <input type="range" id="mirrorShift" min="0" max="100" value="100">
+        </div>
+
+        <h2>Visuals</h2>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button onclick="window.toggleAxis()">SHOW AXIS</button>
+            <button onclick="window.toggleProfile()">PROFILE DISTORTION</button>
+            <button style="width: 100%; border-color: #fff; color: #fff;" onclick="window.resetParams()">Reset</button>
+        </div>
+    </div>
+
+    <div id="canvas-container">
+        <canvas id="canvas"></canvas>
+    </div>
+
+    <script type="module">
+        import { Zlusion } from './src/lib/Zlusion.js';
+        import { ZlusionShader } from './src/lib/ZlusionShader.js';
+
+        // Attach global helpers for buttons
+        window.generateSampleAsteroid = generateSampleAsteroid;
+        window.resetParams = resetParams;
+
+        const canvas = document.getElementById('canvas');
+        const gl = canvas.getContext('webgl', { alpha: true });
+
+        // Try extensions
+        gl.getExtension('OES_texture_float');
+        gl.getExtension('OES_texture_float_linear');
+
+        const state = {
+            angle: 0,
+            animSpeed: 0,
+            stripWidth: 1,
+            warpFactor: 1.0,
+            mirrorShift: 1.0,
+            showAxis: false,
+            useProfiles: false,
+            ready: false
+        };
+
+        let zData = null;
+        let dataTexture = null;
+        let albedoTexture = null;
+        let imageWidth = 512;
+        let currentImage = null;
+
+        // --- SHADER SETUP ---
+        const vsSource = `
+            attribute vec2 a_position;
+            attribute vec2 a_texCoord;
+            ${ZlusionShader.vertex}
+            void main() {
+                zlusion_setup(a_texCoord);
+                gl_Position = vec4(a_position, 0.0, 1.0);
+            }
+        `;
+
+        const fsSource = `
+            precision mediump float;
+            varying vec2 v_zlusionUV;
+            uniform sampler2D u_albedo;
+            uniform bool u_ppShift; 
+            ${ZlusionShader.fragment}
+            void main() {
+                ZlusionResult res = zlusion_compute(v_zlusionUV);
+                if (res.discardPixel) discard;
+                
+                vec4 color = texture2D(u_albedo, res.uv);
+                
+                if (u_ppShift && res.isBackwards) {
+                    color.rgb = color.brg;
+                }
+                
+                gl_FragColor = color;
+            }
+        `;
+
+        function createShader(type, src) {
+            const s = gl.createShader(type);
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+            return s;
+        }
+
+        const program = gl.createProgram();
+        gl.attachShader(program, createShader(gl.VERTEX_SHADER, vsSource));
+        gl.attachShader(program, createShader(gl.FRAGMENT_SHADER, fsSource));
+        gl.linkProgram(program);
+        gl.useProgram(program);
+
+        // Locs
+        const locs = {
+            pos: gl.getAttribLocation(program, 'a_position'),
+            uv: gl.getAttribLocation(program, 'a_texCoord'),
+            albedo: gl.getUniformLocation(program, 'u_albedo'),
+            data: gl.getUniformLocation(program, 'u_data'),
+            angle: gl.getUniformLocation(program, 'u_angle'),
+            imgW: gl.getUniformLocation(program, 'u_imageWidth'),
+            stripW: gl.getUniformLocation(program, 'u_stripWidth'),
+            warp: gl.getUniformLocation(program, 'u_warpCol'),
+            mirror: gl.getUniformLocation(program, 'u_mirror'),
+            loop: gl.getUniformLocation(program, 'u_loopMode'),
+            blend: gl.getUniformLocation(program, 'u_blendMode'),
+            ppShift: gl.getUniformLocation(program, 'u_ppShift'),
+            showAxis: gl.getUniformLocation(program, 'u_showAxis'),
+            useProfiles: gl.getUniformLocation(program, 'u_useProfiles'),
+        };
+
+        // Buffers
+        const quadBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+
+        const uvBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, uvBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0]), gl.STATIC_DRAW);
+
+        // --- LOGIC ---
+
+        function runAnalysis(img) {
+            currentImage = img;
+            imageWidth = img.width;
+            canvas.width = img.width;
+            canvas.height = img.height;
+            gl.viewport(0, 0, canvas.width, canvas.height);
+
+            // Zlusion Lib Analysis
+            zData = Zlusion.analyze(img, { stripWidth: state.stripWidth });
+
+            if (dataTexture) gl.deleteTexture(dataTexture);
+            dataTexture = zData.uploadToTexture(gl); // Software blend handles filtering
+
+            // Load Albedo
+            if (albedoTexture) gl.deleteTexture(albedoTexture);
+            albedoTexture = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, albedoTexture);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+
+            state.ready = true;
+        }
+
+        function render() {
+            if (!state.ready) return;
+
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, albedoTexture);
+            gl.uniform1i(locs.albedo, 0);
+
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, dataTexture);
+            gl.uniform1i(locs.data, 1);
+
+            gl.uniform1f(locs.angle, state.angle / 360);
+            gl.uniform1f(locs.imgW, imageWidth);
+            gl.uniform1f(locs.stripW, state.stripWidth);
+            gl.uniform1f(locs.warp, state.warpFactor);
+            gl.uniform1f(locs.mirror, state.mirrorShift * 0.5); // Library expects 0-1 range roughly, keeping multiplier from old logic?
+            // Old logic was: shiftedCenter = 0.5 + distFromAxis * cos(angle * 4PI * mirror)
+            // Lib logic is: wobble = distFromAxis * cos(angle * 4PI * mirror)
+            // Identical.
+
+            gl.uniform1i(locs.loop, parseInt(document.getElementById('loopMode').value));
+            gl.uniform1i(locs.blend, parseInt(document.getElementById('blendMode').value));
+            gl.uniform1i(locs.ppShift, document.getElementById('ppShift').checked ? 1 : 0);
+            gl.uniform1i(locs.showAxis, state.showAxis ? 1 : 0);
+            gl.uniform1i(locs.useProfiles, state.useProfiles ? 1 : 0);
+
+            gl.enableVertexAttribArray(locs.pos);
+            gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+            gl.vertexAttribPointer(locs.pos, 2, gl.FLOAT, false, 0, 0);
+
+            gl.enableVertexAttribArray(locs.uv);
+            gl.bindBuffer(gl.ARRAY_BUFFER, uvBuffer);
+            // Notice: Old demo used flipped V? 
+            // Old demo UVs: [0, 1, 1, 1, 0, 0, ...] -> (0,1) is Top-Left in WebGL? No, (0,1) is Bottom-Left usually.
+            // Zlusion expects standard UVs where (0,0) is bottom-left. 
+            // Images loaded into texture are usually Y-flipped unless pixelStorei is set.
+            // Let's stick to standard.
+            gl.vertexAttribPointer(locs.uv, 2, gl.FLOAT, false, 0, 0);
+
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+            gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
+
+        function animate() {
+            if (state.animSpeed > 0) {
+                state.angle = (state.angle + state.animSpeed * 0.1) % 360;
+                document.getElementById('angle').value = state.angle;
+                document.getElementById('angleVal').textContent = Math.floor(state.angle) + '°';
+            }
+            render();
+            requestAnimationFrame(animate);
+        }
+
+        // --- UI Handlers ---
+        const ui = {
+            angle: document.getElementById('angle'),
+            speed: document.getElementById('animSpeed'),
+            strip: document.getElementById('stripDensity'),
+            warp: document.getElementById('warpFactor'),
+            mirror: document.getElementById('mirrorShift'),
+            loop: document.getElementById('loopMode'),
+            blend: document.getElementById('blendMode'),
+            ppShift: document.getElementById('ppShift')
+        };
+
+        ui.angle.oninput = (e) => {
+            state.angle = parseFloat(e.target.value);
+            document.getElementById('angleVal').textContent = state.angle + '°';
+            render();
+        };
+
+        ui.speed.oninput = (e) => {
+            state.animSpeed = parseFloat(e.target.value);
+            document.getElementById('speedVal').textContent = state.animSpeed.toFixed(1);
+        };
+
+        ui.strip.oninput = (e) => {
+            state.stripWidth = parseInt(e.target.value);
+            document.getElementById('stripDensityVal').textContent = state.stripWidth + ' px';
+            if (currentImage) runAnalysis(currentImage);
+        };
+
+        ui.warp.oninput = (e) => {
+            state.warpFactor = parseFloat(e.target.value) / 100;
+            document.getElementById('warpVal').textContent = state.warpFactor.toFixed(2);
+            render();
+        };
+
+        ui.mirror.oninput = (e) => {
+            state.mirrorShift = parseFloat(e.target.value) / 100;
+            document.getElementById('mirrorVal').textContent = state.mirrorShift.toFixed(2);
+            render();
+        };
+
+        // Rerender on other changes
+        ui.loop.onchange = render;
+        ui.blend.onchange = render;
+        ui.ppShift.onchange = render;
+
+        document.getElementById('albedoFile').onchange = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => runAnalysis(img);
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.toggleAxis = () => {
+            state.showAxis = !state.showAxis;
+            render();
+        };
+
+        window.toggleProfile = () => {
+            state.useProfiles = !state.useProfiles;
+            render();
+        };
+
+        function resetParams() {
+            state.angle = 0; state.animSpeed = 0; state.warpFactor = 1.0; state.mirrorShift = 1.0; state.stripWidth = 1;
+            state.showAxis = false; state.useProfiles = false;
+            ui.angle.value = 0; ui.speed.value = 0; ui.warp.value = 100; ui.mirror.value = 100; ui.strip.value = 1;
+            document.getElementById('angleVal').textContent = '0°';
+            document.getElementById('speedVal').textContent = '0.0';
+            document.getElementById('stripDensityVal').textContent = '1 px';
+            document.getElementById('warpVal').textContent = '1.00';
+            document.getElementById('mirrorVal').textContent = '1.00';
+            render();
+        }
+
+        function generateSampleAsteroid() {
+            const size = 512;
+            const c = document.createElement('canvas');
+            c.width = size; c.height = size;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#00000000'; ctx.clearRect(0, 0, size, size);
+            ctx.beginPath();
+            ctx.fillStyle = '#887c6f';
+            ctx.arc(200, 300, 80, 0, Math.PI * 2);
+            ctx.arc(320, 200, 50, 0, Math.PI * 2);
+            ctx.rect(200, 210, 120, 60);
+            ctx.fill();
+
+            for (let i = 0; i < 3000; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? '#645b53' : '#a0958a';
+                if (Math.random() > 0.9) ctx.fillStyle = '#4a0000'; // iron
+                ctx.fillRect(Math.random() * size, Math.random() * size, 3, 3);
+            }
+
+            const img = new Image();
+            img.onload = () => runAnalysis(img);
+            img.src = c.toDataURL();
+        }
+
+        animate();
+        generateSampleAsteroid();
+    </script>
+</body>
+
+</html>

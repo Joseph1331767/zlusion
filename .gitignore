@@ -1,0 +1,21 @@
+# General
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+
+# Backups & Temporary
+backups/
+backup/
+temp/
+*.tmp
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Project Specific
+dist/
+build/

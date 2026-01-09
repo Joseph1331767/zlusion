@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Zlusion Portable Lib Demo</title>
+    <style>
+        :root {
+            --bg-color: #1e1e1e;
+            --panel-bg: #252526;
+            --text-color: #cccccc;
+            --accent-color: #007acc;
+            --border-color: #3e3e42;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #canvas-container {
+            flex-grow: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image:
+                linear-gradient(45deg, #2a2a2a 25%, transparent 25%),
+                linear-gradient(-45deg, #2a2a2a 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #2a2a2a 75%),
+                linear-gradient(-45deg, transparent 75%, #2a2a2a 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+
+        canvas {
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            max-width: 90%;
+            max-height: 90%;
+        }
+
+        #controls {
+            width: 320px;
+            background-color: var(--panel-bg);
+            border-left: 1px solid var(--border-color);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            overflow-y: auto;
+        }
+
+        h1 {
+            font-size: 1.2rem;
+            margin-top: 0;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+            color: #fff;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        label {
+            font-size: 0.9rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+
+        select,
+        button {
+            background: #333;
+            color: #fff;
+            border: 1px solid #555;
+            padding: 8px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #444;
+        }
+
+        .value-display {
+            color: var(--accent-color);
+            font-weight: bold;
+        }
+
+        .drop-zone {
+            border: 2px dashed #555;
+            padding: 20px;
+            text-align: center;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .drop-zone:hover {
+            background: #333;
+            border-color: #777;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="canvas-container">
+        <!-- Wrapper to center both canvases together -->
+        <div
+            style="position: relative; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center;">
+            <canvas id="glcanvas" width="512" height="512"
+                style="width: 100%; height: 100%; object-fit: contain;"></canvas>
+            <canvas id="overlayCanvas" width="512" height="512"
+                style="position: absolute; width: 100%; height: 100%; object-fit: contain; pointer-events: none; box-shadow: none;"></canvas>
+        </div>
+    </div>
+
+    <div id="controls">
+        <h1>Zlusion Library 1.0</h1>
+
+        <div class="control-group">
+            <label>Upload Sprite</label>
+            <div class="drop-zone" id="dropZone">
+                Drag & Drop or Click<br>to Load Image
+                <input type="file" id="fileInput" accept="image/*" style="display: none;">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Loop Mode</label>
+            <select id="loopMode">
+                <option value="0">Loop (Continuous)</option>
+                <option value="1">PingPong (Bounce)</option>
+                <option value="2">Clamp (One Shot)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>Auto-Rotation Speed <span id="speedVal" class="value-display">2.00</span></label>
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <input type="range" id="speed" min="-20.0" max="20.0" step="0.1" value="2.0" style="flex: 1;">
+                <button id="stopSpeed"
+                    style="padding: 4px 12px; font-size: 0.8rem; background: #c44; border-color: #f66;">STOP</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Manual Angle <span id="angleVal" class="value-display">0°</span></label>
+            <input type="range" id="angle" min="0" max="360" step="1" value="0">
+        </div>
+
+        <div class="control-group">
+            <label>Warp Factor <span id="warpVal" class="value-display">1.00</span></label>
+            <input type="range" id="warp" min="0.5" max="3.0" step="0.1" value="1.0">
+            <small style="color:#666">Cylindrical Stretch amount</small>
+        </div>
+
+        <div class="control-group">
+            <label>Mirror / Wobble <span id="mirrorVal" class="value-display">0.50</span></label>
+            <input type="range" id="mirror" min="0" max="1" step="0.01" value="0.5">
+            <small style="color:#666">Axis oscillation intensity</small>
+        </div>
+
+        <div class="control-group">
+            <label>Strip Width <span id="stripVal" class="value-display">1 px</span></label>
+            <input type="range" id="strip" min="1" max="16" step="1" value="1">
+        </div>
+
+        <div class="control-group">
+            <label>Profile Detail <span id="slopeVal" class="value-display">1.0</span></label>
+            <input type="range" id="slope" min="0" max="5.0" step="0.1" value="1.0">
+            <div class="control-group">
+                <label>Alpha Threshold <span id="alphaVal" class="value-display">10</span></label>
+                <input type="range" id="alpha" min="0" max="255" step="1" value="10">
+                <small style="color:#666">Cutoff for cylinder bounds (Trim Halo)</small>
+            </div>
+
+            <div class="control-group">
+                <label>Analysis Rotation <span id="rotVal" class="value-display">0°</span></label>
+                <input type="range" id="rotation" min="0" max="360" step="1" value="0">
+            </div>
+
+            <div class="control-group">
+                <label style="align-items: center;">
+                    Recenter Axis (CoM)
+                    <input type="checkbox" id="autoCenter" style="width:auto;">
+                </label>
+            </div>
+
+            <div class="control-group">
+                <label style="align-items: center;">
+                    Smooth Rotation
+                    <input type="checkbox" id="smoothRot" checked style="width:auto;">
+                </label>
+            </div>
+
+            <div class="control-group">
+                <label>Axis Offset <span id="axisOffVal" class="value-display">0.00</span></label>
+                <input type="range" id="axisOff" min="-0.5" max="0.5" step="0.01" value="0.0">
+            </div>
+
+            <h1>Lighting & Camera</h1>
+            <div class="control-group">
+                <label style="align-items: center;">
+                    Ambient Light
+                    <input type="checkbox" id="useAmbient" checked style="width:auto;">
+                </label>
+            </div>
+            <div class="control-group">
+                <label style="align-items: center;">
+                    Debug Spotlight
+                    <input type="checkbox" id="useSpotlight" style="width:auto;">
+                </label>
+                <small style="color:#666">Bottom-Right grazing light</small>
+            </div>
+            <div class="control-group" id="spotControls">
+                <label>Intensity <span id="lightIntVal" class="value-display">1.5</span></label>
+                <input type="range" id="lightInt" min="0" max="5" step="0.1" value="1.5">
+
+                <label>FOV <span id="lightFOVVal" class="value-display">30°</span></label>
+                <input type="range" id="lightFOV" min="10" max="90" step="1" value="30">
+
+                <label>Decay <span id="lightDecayVal" class="value-display">0.5</span></label>
+                <input type="range" id="lightDecay" min="0" max="2" step="0.1" value="0.5">
+            </div>
+
+            <div class="control-group">
+                <label style="align-items: center;">
+                    Show Speed Map
+                    <input type="checkbox" id="showSpeed" style="width:auto;">
+                </label>
+                <small style="color:#666">Red=Fast, Blue=Slow</small>
+            </div>
+
+            <div class="control-group">
+                <label style="align-items: center;">
+                    Show Speed Graph
+                    <input type="checkbox" id="showGraph" style="width:auto;">
+                </label>
+            </div>
+
+            <div class="control-group">
+                <label style="align-items: center;">
+                    Show Data Overlay
+                    <input type="checkbox" id="showDebugLines" style="width:auto;">
+                </label>
+            </div>
+
+            <div id="inspector"
+                style="background:var(--bg-color); padding:10px; border:1px solid var(--border-color); font-family:monospace; font-size:0.8rem; display:none;">
+                <strong>Inspector</strong><br>
+                X: <span id="inspX">0</span> Y: <span id="inspY">0</span><br>
+                <ul>
+                    <li>Top: <span id="inspTop">0.000</span> Height: <span id="inspH">0.000</span></li>
+                    <li>Speed: <span id="inspSpeed">---</span></li>
+                    <li>Deviation: <span id="inspDev">---</span></li>
+                </ul>
+            </div>
+
+            <div class="control-group">
+                <label>Blend Mode</label>
+                <select id="blendMode">
+                    <option value="0">Step (No Filtering)</option>
+                    <option value="1">Linear (Standard)</option>
+                    <option value="2" selected>Smoothstep (Organic)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label style="align-items: center;">
+                    Ping-Pong Shift
+                    <input type="checkbox" id="ppShift" style="width:auto;">
+                </label>
+                <small style="color:#666">Shift colors on return loop</small>
+            </div>
+
+            <div class="control-group">
+                <label style="align-items: center;">
+                    Profile Distortion
+                    <input type="checkbox" id="useProfiles" style="width:auto;">
+                </label>
+                <small style="color:#666">Dynamic stretching based on silhouette</small>
+            </div>
+
+            <label style="align-items: center;">
+                Show Normals
+                <input type="checkbox" id="showNormals" style="width:auto;">
+            </label>
+        </div>
+
+        <div style="margin-top: auto; font-size: 0.8rem; color: #666;">
+            <p>Portable Demo using <br><code>src/lib/Zlusion.js</code></p>
+        </div>
+    </div>
+
+    <script type="module">
+        import { Zlusion } from './src/lib/Zlusion.js';
+        import { ZlusionShader } from './src/lib/ZlusionShader.js';
+
+        async function main() {
+            const canvas = document.getElementById('glcanvas');
+            const overlay = document.getElementById('overlayCanvas');
+            const ctx2d = overlay.getContext('2d');
+            const gl = canvas.getContext('webgl');
+
+            if (!gl) { alert("No WebGL"); return; }
+
+            let zData = null;
+            let dataTexture = null;
+            let albedoTexture = null;
+            let normalTexture = null;
+            let imageWidth = 512;
+            let autoOffset = 0; // Store calculated CoM offset
+
+            // UI State
+            const ui = {
+                speed: document.getElementById('speed'),
+                angle: document.getElementById('angle'),
+                warp: document.getElementById('warp'),
+                mirror: document.getElementById('mirror'),
+                loop: document.getElementById('loopMode'),
+                strip: document.getElementById('strip'),
+                slope: document.getElementById('slope'),
+
+                // Lighting
+                useAmbient: document.getElementById('useAmbient'),
+                useSpotlight: document.getElementById('useSpotlight'),
+                lightInt: document.getElementById('lightInt'),
+                lightFOV: document.getElementById('lightFOV'),
+                lightDecay: document.getElementById('lightDecay'),
+
+                file: document.getElementById('fileInput'),
+                drop: document.getElementById('dropZone'),
+                alpha: document.getElementById('alpha'),
+                useProfiles: document.getElementById('useProfiles'),
+                contentScale: { value: 1.0 } // Internal state storage
+            };
+
+            // Display Updaters
+            ui.speed.oninput = () => document.getElementById('speedVal').innerText = parseFloat(ui.speed.value).toFixed(2);
+            document.getElementById('stopSpeed').onclick = () => {
+                ui.speed.value = 0;
+                document.getElementById('speedVal').innerText = "0.00";
+            };
+            ui.angle.oninput = () => document.getElementById('angleVal').innerText = Math.floor(ui.angle.value) + "°";
+            ui.warp.oninput = () => document.getElementById('warpVal').innerText = parseFloat(ui.warp.value).toFixed(2);
+            ui.mirror.oninput = () => document.getElementById('mirrorVal').innerText = parseFloat(ui.mirror.value).toFixed(2);
+            ui.slope.oninput = () => document.getElementById('slopeVal').innerText = parseFloat(ui.slope.value).toFixed(1);
+
+            ui.warp.oninput = () => document.getElementById('warpVal').innerText = parseFloat(ui.warp.value).toFixed(2);
+            ui.mirror.oninput = () => document.getElementById('mirrorVal').innerText = parseFloat(ui.mirror.value).toFixed(2);
+            ui.slope.oninput = () => document.getElementById('slopeVal').innerText = parseFloat(ui.slope.value).toFixed(1);
+            ui.alpha.oninput = () => {
+                document.getElementById('alphaVal').innerText = ui.alpha.value;
+                if (currentImage) runAnalysis(currentImage);
+            };
+            ui.rotation = document.getElementById('rotation');
+            ui.rotation.oninput = () => {
+                document.getElementById('rotVal').innerText = ui.rotation.value + "°";
+                if (currentImage) runAnalysis(currentImage);
+            };
+            ui.autoCenter = document.getElementById('autoCenter');
+            ui.autoCenter.onchange = () => { if (currentImage) runAnalysis(currentImage); };
+
+            ui.smoothRot = document.getElementById('smoothRot');
+            ui.smoothRot.onchange = () => { if (currentImage) runAnalysis(currentImage); };
+
+            ui.axisOff = document.getElementById('axisOff');
+            ui.axisOff.oninput = () => document.getElementById('axisOffVal').innerText = parseFloat(ui.axisOff.value).toFixed(2);
+
+            ui.lightInt.oninput = () => document.getElementById('lightIntVal').innerText = parseFloat(ui.lightInt.value).toFixed(1);
+            ui.lightFOV.oninput = () => document.getElementById('lightFOVVal').innerText = ui.lightFOV.value + "°";
+            ui.lightDecay.oninput = () => document.getElementById('lightDecayVal').innerText = parseFloat(ui.lightDecay.value).toFixed(1);
+
+            // Camera State
+            let cam = { x: 0, y: 0, zoom: 1.0 };
+            let isDragging = false;
+            let lastMouse = { x: 0, y: 0 };
+
+            canvas.onmousedown = (e) => {
+                isDragging = true;
+                lastMouse.x = e.clientX;
+                lastMouse.y = e.clientY;
+            };
+            window.onmouseup = () => isDragging = false;
+            canvas.onmousemove = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const mx = e.clientX - rect.left;
+                const my = e.clientY - rect.top;
+
+                // Update Inspector
+                const inspector = document.getElementById('inspector');
+                inspector.style.display = 'block';
+
+                if (zData && zData.data) {
+                    const rect = canvas.getBoundingClientRect();
+                    // Map mouse to GL Space (-1 to 1) using ACTUAL layout size
+                    const glX = (mx / rect.width) * 2 - 1;
+                    const glY = -((my / rect.height) * 2 - 1);
+
+                    // Invert Camera Transform: (pos + offset) * zoom * scale = glPos
+                    // pos = glPos / (zoom * scale) - offset
+                    const zoomScale = cam.zoom * (ui.contentScale ? ui.contentScale.value : 1.0);
+                    const localX = glX / zoomScale - cam.x;
+                    const localY = glY / zoomScale - cam.y;
+
+                    // Map Local (-1 to 1) to Image Pixels (0 to width/height)
+                    // Image height is same as imageWidth in this demo's 1:1 setup
+                    const imgX = Math.floor((localX * 0.5 + 0.5) * imageWidth);
+                    const imgY = Math.floor((1.0 - (localY * 0.5 + 0.5)) * imageWidth);
+
+                    document.getElementById('inspX').innerText = imgX;
+                    document.getElementById('inspY').innerText = imgY;
+
+                    if (imgX >= 0 && imgX < imageWidth) {
+                        const idx = imgX * 4;
+                        const top = zData.data[idx + 0];
+                        const h = zData.data[idx + 1];
+                        const dev = zData.data[idx + 3];
+
+                        document.getElementById('inspTop').innerText = top.toFixed(3);
+                        document.getElementById('inspH').innerText = h.toFixed(3);
+                        document.getElementById('inspDev').innerText = dev.toFixed(3);
+
+                        // Calc Theoretical Speed at Mouse Y
+                        const v = imgY / zData.height; // Use actual image height
+                        const axisY = 0.5 + (parseFloat(ui.axisOff.value) + (zData.centerOffset || 0));
+                        const valid = v >= top && v <= (top + h);
+
+                        if (valid && h > 0.001) {
+                            // LOCAL-CENTER MAPPING CALC (Match Shader)
+                            const localCenter = top + h * 0.5;
+                            const localRadius = h * 0.5;
+
+                            const theta = Math.asin(Math.max(-0.9999, Math.min(0.9999, (v - localCenter) / localRadius)));
+                            const speed = Math.abs(Math.cos(theta)) * h;
+
+                            document.getElementById('inspSpeed').innerText = speed.toFixed(3);
+
+                            document.getElementById('inspSpeed').innerText = speed.toFixed(3);
+                        } else {
+                            document.getElementById('inspSpeed').innerText = "---";
+                            document.getElementById('inspDev').innerText = "---";
+                        }
+                    } else {
+                        document.getElementById('inspX').innerText = "Out";
+                        document.getElementById('inspY').innerText = "Out";
+                    }
+                }
+
+                if (!isDragging) return;
+                const dx = (e.clientX - lastMouse.x) / (canvas.height * cam.zoom) * 2.0;
+                const dy = -(e.clientY - lastMouse.y) / (canvas.height * cam.zoom) * 2.0;
+                cam.x += dx;
+                cam.y += dy;
+                lastMouse.x = e.clientX;
+                lastMouse.y = e.clientY;
+            };
+            canvas.onwheel = (e) => {
+                e.preventDefault();
+                const scale = e.deltaY > 0 ? 0.9 : 1.1;
+                cam.zoom *= scale;
+                cam.zoom = Math.max(0.1, Math.min(cam.zoom, 10.0));
+            };
+
+            // When blend mode changes, just trigger re-render (uniform update)
+            // No need to re-analyze/upload texture unless we change filter mode?
+            // Actually, Software Interpolation works on the SAME texture data. 
+            // So we just need to update the uniform.
+            ui.blend = document.getElementById('blendMode');
+            ui.blend.onchange = () => {
+                // No analysis needed, just render update
+            };
+
+            // PingPong Shift just updates uniform, no listener needed if we pull value in render loop
+            // But good to have explicit ref if we wanted.
+            ui.ppShift = document.getElementById('ppShift');
+
+            ui.strip.oninput = () => {
+                document.getElementById('stripVal').innerText = ui.strip.value + " px";
+                // Re-analyze when strip width changes
+                if (currentImage) runAnalysis(currentImage);
+            };
+
+            // File Handling
+            let currentImage = null;
+
+            function handleFile(file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        currentImage = img;
+                        runAnalysis(img);
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+
+            ui.file.onchange = (e) => {
+                if (e.target.files[0]) handleFile(e.target.files[0]);
+            };
+
+            ui.drop.onclick = () => ui.file.click();
+
+            ui.drop.ondragover = (e) => { e.preventDefault(); ui.drop.style.background = '#444'; };
+            ui.drop.ondragleave = (e) => { e.preventDefault(); ui.drop.style.background = ''; };
+            ui.drop.ondrop = (e) => {
+                e.preventDefault();
+                ui.drop.style.background = '';
+                if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+            };
+
+            function runAnalysis(img) {
+                canvas.width = img.width;
+                canvas.height = img.height;
+                overlay.width = img.width;
+                overlay.height = img.height;
+                gl.viewport(0, 0, canvas.width, canvas.height);
+                imageWidth = img.width;
+
+                // Zlusion Analysis
+                console.time('Analysis');
+                zData = Zlusion.analyze(img, {
+                    stripWidth: parseInt(ui.strip.value),
+                    alphaThreshold: parseInt(ui.alpha.value),
+                    rotationAngle: parseInt(ui.rotation.value),
+                    centerOnGravity: ui.autoCenter.checked,
+                    smoothRotation: ui.smoothRot && ui.smoothRot.checked
+                });
+                console.timeEnd('Analysis');
+
+                autoOffset = zData.centerOffset; // Update stored offset for render loop
+
+                // Update Canvas Size if Rotation changed dimensions
+                if (zData.width !== canvas.width || zData.height !== canvas.height) {
+                    canvas.width = zData.width;
+                    canvas.height = zData.height;
+                    overlay.width = zData.width;
+                    overlay.height = zData.height;
+                    gl.viewport(0, 0, canvas.width, canvas.height);
+                    imageWidth = zData.width;
+                }
+
+                // Upload Data Texture
+                if (dataTexture) gl.deleteTexture(dataTexture);
+                dataTexture = zData.uploadToTexture(gl);
+
+                // Upload Albedo (Use the Rotated Canvas from Zlusion if available!)
+                if (albedoTexture) gl.deleteTexture(albedoTexture);
+                albedoTexture = gl.createTexture();
+                gl.bindTexture(gl.TEXTURE_2D, albedoTexture);
+                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); // Fix Orientation
+
+                // Use zData.imageBitmap (The rotated canvas) instead of original img
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, zData.imageBitmap);
+
+                if (isPowerOf2(zData.width) && isPowerOf2(zData.height)) {
+                    gl.generateMipmap(gl.TEXTURE_2D);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+                } else {
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                }
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+                // Compensation for Canvas Expansion
+                const scaleFactor = zData.width / img.width;
+                if (ui.contentScale) ui.contentScale.value = scaleFactor;
+
+                // Generate Normal Map (Use rotated image)
+                if (normalTexture) gl.deleteTexture(normalTexture);
+                normalTexture = generateNormalMap(zData.imageBitmap, gl);
+            }
+
+            function isPowerOf2(value) {
+                return (value & (value - 1)) == 0;
+            }
+
+            function generateNormalMap(img, gl) {
+                const c = document.createElement('canvas');
+                c.width = img.width; c.height = img.height;
+                const ctx = c.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+                const data = ctx.getImageData(0, 0, c.width, c.height);
+                const pixels = data.data;
+                const floatData = new Float32Array(pixels.length);
+
+                // Simple Sobel-like filter for normal generation
+                // Just use brightness gradients
+                for (let i = 0; i < pixels.length; i += 4) {
+                    floatData[i / 4] = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3.0 / 255.0;
+                }
+
+                // Create Normal Data
+                const normalData = new Uint8Array(pixels.length);
+                const w = c.width;
+                const h = c.height;
+
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        // Get neighbors
+                        const hL = floatData[y * w + Math.max(0, x - 1)];
+                        const hR = floatData[y * w + Math.min(w - 1, x + 1)];
+                        const hU = floatData[Math.max(0, y - 1) * w + x];
+                        const hD = floatData[Math.min(h - 1, y + 1) * w + x];
+
+                        // Gradients
+                        const dx = (hL - hR) * 2.0; // Strength
+                        const dy = (hU - hD) * 2.0;
+
+                        // Normal
+                        const nx = dx;
+                        const ny = dy;
+                        const nz = 1.0;
+
+                        // Normalize
+                        const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+
+                        // Map -1..1 to 0..255
+                        const idx = (y * w + x) * 4;
+                        normalData[idx + 0] = Math.floor(((nx / len) * 0.5 + 0.5) * 255);
+                        normalData[idx + 1] = Math.floor(((ny / len) * 0.5 + 0.5) * 255);
+                        normalData[idx + 2] = Math.floor(((nz / len) * 0.5 + 0.5) * 255);
+                        normalData[idx + 3] = 255;
+                    }
+                }
+
+                // Initial UI Binding for toggle
+                ui.useProfiles.onchange = () => {
+                    // uniform is updated in the loop
+                };
+
+                const tex = gl.createTexture();
+                gl.bindTexture(gl.TEXTURE_2D, tex);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, normalData);
+
+                if (isPowerOf2(w) && isPowerOf2(h)) {
+                    gl.generateMipmap(gl.TEXTURE_2D);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+                } else {
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                }
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+                // Make sure to add any listener that might need to trigger re-render if not in loop
+                // Since there's an animation loop, just changing the UI state is enough.
+
+                return tex;
+            }
+
+            // Load Default
+            const defaultImg = new Image();
+            defaultImg.src = 'assets/asteroid_02.png';
+
+            defaultImg.onload = () => {
+                currentImage = defaultImg;
+                runAnalysis(defaultImg);
+            };
+
+            defaultImg.onerror = () => {
+                console.warn("Default asteroid_02.png not found. Generating sample...");
+                const c = document.createElement('canvas');
+                c.width = 512; c.height = 512;
+                const ctx = c.getContext('2d');
+
+                // Simple procedural asteroid
+                ctx.fillStyle = '#00000000'; ctx.clearRect(0, 0, 512, 512);
+                ctx.fillStyle = '#887c6f';
+                ctx.beginPath();
+                ctx.arc(256, 256, 120, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(320, 200, 60, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Noise
+                for (let i = 0; i < 1000; i++) {
+                    ctx.fillStyle = Math.random() > 0.5 ? '#645b53' : '#a0958a';
+                    ctx.fillRect(100 + Math.random() * 300, 100 + Math.random() * 300, 4, 4);
+                }
+
+                const genImg = new Image();
+                genImg.onload = () => {
+                    currentImage = genImg;
+                    runAnalysis(genImg);
+                };
+                genImg.src = c.toDataURL();
+            };
+
+            // --- Shader Setup ---
+            const vsSource = `
+            attribute vec2 a_pos;
+            attribute vec2 a_uv;
+            uniform vec2 u_camOffset;
+            uniform float u_camZoom;
+            uniform float u_contentScale; // Compensation for rotation expansion
+            ${ZlusionShader.vertex}
+            void main() {
+                zlusion_setup(a_uv);
+                vec2 finalPos = (a_pos + u_camOffset) * u_camZoom * u_contentScale;
+                gl_Position = vec4(finalPos, 0.0, 1.0);
+            }
+        `;
+
+            const fsSource = `
+            precision mediump float;
+            varying vec2 v_zlusionUV;
+            uniform sampler2D u_albedo;
+            uniform sampler2D u_normalMap;
+            uniform bool u_ppShift; 
+            uniform bool u_showNormals;
+            
+            // Lighting Uniforms
+            uniform bool u_useAmbient;
+            uniform bool u_useSpotlight;
+            uniform float u_lightInt;
+            uniform float u_lightFOV;
+            uniform float u_lightDecay;
+            
+            // Debug
+            uniform bool u_showSpeed;
+
+            ${ZlusionShader.fragment}
+            void main() {
+                ZlusionResult res = zlusion_compute(v_zlusionUV);
+                if (res.discardPixel) discard;
+                
+                vec4 color = texture2D(u_albedo, res.uv);
+                
+                // Color Shift
+                if (u_ppShift && res.isBackwards) {
+                    color.rgb = color.brg;
+                }
+
+                // Normal Map & Geometry
+                vec4 packedNormal = texture2D(u_normalMap, res.uv);
+                vec3 localNormal = normalize(packedNormal.rgb * 2.0 - 1.0);
+                vec3 N = zlusion_applyCurrentNormal(localNormal, res.geoAngles);
+
+                // --- LIGHTING ---
+                vec3 finalColor = vec3(0.0);
+
+                // 1. Ambient
+                if (u_useAmbient) {
+                    finalColor += color.rgb * 0.5; // Base ambient
+                }
+
+                // 2. Spotlight
+                if (u_useSpotlight) {
+                     // Screen Space Light Pos: Bottom Right (1.0, -1.0)
+                    // Z = 0.2 (slightly raised)
+                    vec3 lightPos = vec3(1.0, -1.0, 0.2); 
+                    
+                    // Pixel Pos in "Screen Space" (approx)
+                    // We are rendering a unit quad (-1 to 1). The vertex shader transformed it.
+                    // But for lighting calculations on the SURFACE, we should use the UNTRANSFORMED position?
+                    // OR the transformed position?
+                    // If we pan the camera, the light should stay fixed on SCREEN? Or fixed in WORLD?
+                    // "Spot light at the bottom of the screen" -> Fixed on Screen.
+                    // But we don't have v_pos passed from VS. 
+                    // Let's deduce pos from UV for the quad surface (-1 to 1) 
+                    // This assumes the object is centered.
+                    // But Pan/Zoom moves the object.
+                    
+                    // Actually, if the light is "on the screen", it should interact with the object WHEREVER it is.
+                    // So we needed v_screenPos. Or we can cheat.
+                    // Let's assume Light is in "Subject Space" for now?
+                    // No, "grazing the bottom" implies screen alignment.
+                    // We need v_screenPos.
+                    
+                    // Let's just use the fact that gl_FragCoord gives screen pixels.
+                    // But wait, easier: we pass v_pos from VS.
+                    // For now, let's use the object's local ID space (-1 to 1) and assume light moves WITH camera?
+                    // No, user wants inspection light.
+                    // Let's assume Light is at (1, -1, 0.2) in LOCAL space (relative to the asteroid center).
+                    // This is easiest and satisfies "grazing bottom of asteroid".
+                    
+                    vec3 pixelPos = vec3((v_zlusionUV - 0.5) * 2.0, 0.0); // -1 to 1 plane
+                    // Invert Y because UV 0 is Top
+                    pixelPos.y *= -1.0; 
+                    
+                    // We need to account for the "Zlusion" depth?
+                    // The surface isn't flat 0.0. It's a cylinder.
+                    // Radius approx 1.0? 
+                    // Lets calculate Z based on x_spherical (which we derived phi from).
+                    float x_sph = (v_zlusionUV.x - 0.5) * 2.0;
+                    float z_depth = sqrt(1.0 - x_sph*x_sph); // Simple sphere height
+                    pixelPos.z = z_depth * 0.5; // Scale depth a bit
+
+                    vec3 L = normalize(lightPos - pixelPos);
+                    float dist = distance(lightPos, pixelPos);
+                    
+                    // Dot
+                    float NdotL = max(dot(N, L), 0.0);
+                    
+                    // Cone (Spot direction roughly pointing Left-Up: -1, 0.2, 0)
+                    vec3 spotDir = normalize(vec3(-1.0, 0.2, 0.0)); 
+                    float angle = acos(dot(-L, spotDir));
+                    float spotFactor = smoothstep(radians(u_lightFOV), radians(u_lightFOV * 0.8), angle);
+
+                    // Decay
+                    float atten = 1.0 / (1.0 + u_lightDecay * dist * dist);
+                    
+                    finalColor += color.rgb * u_lightInt * NdotL * spotFactor * atten;
+                }
+
+                if (u_showSpeed) {
+                     // Speed Map: Absolute Linear Velocity
+                     // speed = cos(theta) * stripHeight
+                     
+                     // 1. Re-fetch strip height
+                     float numStrips = u_imageWidth / u_stripWidth;
+                     float rawIndex = v_zlusionUV.x * numStrips;
+                     float indexFloor = floor(rawIndex);
+                     vec4 data = getDataForStrip(indexFloor, numStrips);
+                     float h = data.g;
+                     
+                     // 2. Calc Speed
+                     float speed = abs(cos(res.geoAngles.x)) * h;
+                     
+                     // Visualize: Blue (Slow) -> Red (Fast)
+                     // Since h <= 1.0, speed is 0..1
+                     vec3 blue = vec3(0.0, 0.0, 1.0);
+                     vec3 red = vec3(1.0, 0.0, 0.0);
+                     gl_FragColor = vec4(mix(blue, red, speed), 1.0);
+                } else if (u_showNormals) {
+                    // Visualizer: Map back to 0-1
+                    gl_FragColor = vec4(N * 0.5 + 0.5, 1.0);
+                } else {
+                    // Show Lighting Result
+                    gl_FragColor = vec4(finalColor, color.a);
+                }
+            }
+        `;
+
+            function createShader(gl, type, source) {
+                const shader = gl.createShader(type);
+                gl.shaderSource(shader, source);
+                gl.compileShader(shader);
+                if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+                    console.error("Shader Compile Error:", gl.getShaderInfoLog(shader));
+                    gl.deleteShader(shader);
+                    return null;
+                }
+                return shader;
+            }
+
+            const vs = createShader(gl, gl.VERTEX_SHADER, vsSource);
+            const fs = createShader(gl, gl.FRAGMENT_SHADER, fsSource);
+            if (!vs || !fs) {
+                console.error("Failed to compile shaders. Check console for details.");
+                return;
+            }
+
+            const program = gl.createProgram();
+            gl.attachShader(program, vs);
+            gl.attachShader(program, fs);
+            gl.linkProgram(program);
+            gl.useProgram(program);
+
+            // Buffers
+            const bufPos = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, bufPos);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+
+            const bufUV = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, bufUV);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]), gl.STATIC_DRAW);
+
+            const locPos = gl.getAttribLocation(program, 'a_pos');
+            const locUV = gl.getAttribLocation(program, 'a_uv');
+
+            const uLocs = {
+                data: gl.getUniformLocation(program, 'u_data'),
+                albedo: gl.getUniformLocation(program, 'u_albedo'),
+                angle: gl.getUniformLocation(program, 'u_angle'),
+                imgW: gl.getUniformLocation(program, 'u_imageWidth'),
+                stripW: gl.getUniformLocation(program, 'u_stripWidth'),
+                warp: gl.getUniformLocation(program, 'u_warpCol'),
+                mirror: gl.getUniformLocation(program, 'u_mirror'),
+                loop: gl.getUniformLocation(program, 'u_loopMode'),
+                blend: gl.getUniformLocation(program, 'u_blendMode'),
+                slope: gl.getUniformLocation(program, 'u_slopeStrength'),
+                axisOff: gl.getUniformLocation(program, 'u_axisOffset'),
+                ppShift: gl.getUniformLocation(program, 'u_ppShift'),
+                normalMap: gl.getUniformLocation(program, 'u_normalMap'),
+                showNormals: gl.getUniformLocation(program, 'u_showNormals'),
+                useProfiles: gl.getUniformLocation(program, 'u_useProfiles'),
+
+                camOffset: gl.getUniformLocation(program, 'u_camOffset'),
+                camZoom: gl.getUniformLocation(program, 'u_camZoom'),
+                contentScale: gl.getUniformLocation(program, 'u_contentScale'),
+
+                // Lighting
+                useAmbient: gl.getUniformLocation(program, 'u_useAmbient'),
+                useSpotlight: gl.getUniformLocation(program, 'u_useSpotlight'),
+                lightInt: gl.getUniformLocation(program, 'u_lightInt'),
+                lightFOV: gl.getUniformLocation(program, 'u_lightFOV'),
+                lightDecay: gl.getUniformLocation(program, 'u_lightDecay'),
+
+                showSpeed: gl.getUniformLocation(program, 'u_showSpeed'),
+                globalMaxRadius: gl.getUniformLocation(program, 'u_globalMaxRadius'),
+            };
+
+            let currentAngle = 0;
+            let lastTime = 0;
+
+            function render(time) {
+                const dt = (time - lastTime) / 1000;
+                lastTime = time;
+
+                if (!dataTexture) { requestAnimationFrame(render); return; }
+
+                const speed = parseFloat(ui.speed.value);
+
+                if (Math.abs(speed) > 0.001) {
+                    currentAngle += speed * dt;
+                    ui.angle.value = (currentAngle % 360 + 360) % 360;
+                    document.getElementById('angleVal').innerText = Math.floor(ui.angle.value) + "°";
+                } else {
+                    currentAngle = parseFloat(ui.angle.value);
+                }
+
+                gl.clearColor(0, 0, 0, 0);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, dataTexture);
+                gl.uniform1i(uLocs.data, 0);
+
+                gl.activeTexture(gl.TEXTURE1);
+                gl.bindTexture(gl.TEXTURE_2D, albedoTexture);
+                gl.uniform1i(uLocs.albedo, 1);
+
+                if (normalTexture) {
+                    gl.activeTexture(gl.TEXTURE2);
+                    gl.bindTexture(gl.TEXTURE_2D, normalTexture);
+                    gl.uniform1i(uLocs.normalMap, 2);
+                }
+
+                // Get scale from UI storage or default 1.0
+                const contentScale = ui.contentScale ? ui.contentScale.value : 1.0;
+                gl.uniform1f(uLocs.contentScale, contentScale);
+
+                gl.uniform1f(uLocs.angle, currentAngle / 360.0);
+                gl.uniform1f(uLocs.imgW, imageWidth);
+                gl.uniform1f(uLocs.stripW, parseFloat(ui.strip.value));
+                gl.uniform1f(uLocs.warp, parseFloat(ui.warp.value));
+                gl.uniform1f(uLocs.mirror, parseFloat(ui.mirror.value));
+                gl.uniform1f(uLocs.slope, parseFloat(ui.slope.value));
+
+                // Axis Offset
+                let totalOffset = parseFloat(ui.axisOff.value);
+                if (zData && zData.centerOffset) {
+                    totalOffset += zData.centerOffset;
+                }
+                gl.uniform1f(uLocs.axisOff, totalOffset);
+
+                gl.uniform1i(uLocs.loop, parseInt(ui.loop.value));
+                gl.uniform1i(uLocs.blend, parseInt(ui.blend.value));
+                gl.uniform1i(uLocs.ppShift, document.getElementById('ppShift').checked ? 1 : 0);
+                gl.uniform1i(uLocs.showNormals, document.getElementById('showNormals').checked ? 1 : 0);
+
+                const showSpeed = document.getElementById('showSpeed').checked;
+                gl.uniform1i(uLocs.showSpeed, showSpeed ? 1 : 0);
+                gl.uniform1i(uLocs.useProfiles, ui.useProfiles.checked ? 1 : 0);
+                gl.uniform1f(uLocs.globalMaxRadius, zData.globalMaxRadius || 0.5);
+
+                const showGraph = document.getElementById('showGraph').checked;
+
+                // Overlay Graph
+                ctx2d.clearRect(0, 0, overlay.width, overlay.height);
+                if (showGraph && zData) {
+                    // Draw Graph on top
+                    // We need to access the analyzed data.
+                    // zData.data is the Float32Array
+                    // Format: R=Top, G=Height, B=Bias, A=Density.
+
+                    // We want to graph the VELOCITY of pixels in the vertical center strip.
+                    // But wait, the "velocity" is determined by the shader logic:
+                    // theta = asin( y_spherical )
+                    // speed = cos( theta )
+
+                    // So we iterate down the pixel column (Y).
+                    // We map Y to spherical Y (-1 to 1).
+                    // Then calc speed.
+
+                    ctx2d.strokeStyle = 'rgba(0, 255, 0, 0.8)';
+                    ctx2d.lineWidth = 2;
+                    ctx2d.beginPath();
+
+                    const cx = overlay.width / 2;
+                    const w = overlay.width;
+                    const h = overlay.height;
+
+                    // Draw theoretical Cosine curve for comparison
+                    // X axis = Speed (0 to 1), mapped to width
+                    // Y axis = Y position
+
+                    const numStrips = Math.floor(imageWidth / parseFloat(ui.strip.value));
+                    const centerIndex = Math.floor(numStrips / 2);
+                    // zData.data format: 4 floats per pixel column.
+
+                    const centerPixelX = Math.floor(imageWidth / 2);
+                    const centerHeight = zData.data[centerPixelX * 4 + 1];
+                    const centerTop = zData.data[centerPixelX * 4 + 0];
+
+                    // Draw theoretical Cosine curve for comparison
+                    // X axis = Speed, mapped to width. Scaled by Height!
+                    // Y axis = Y position.
+
+                    // We only draw over the extent of the strip
+                    const drawHeight = h * centerHeight;
+                    const topY = centerTop * h;
+
+                    // Center of the strip in Y
+                    const stripCenterY = topY + drawHeight / 2;
+
+                    // Plot points
+                    for (let y = 0; y < drawHeight; y += 2) {
+                        // Normalize Y to -1..1 (Spherical Space) relative to this strip
+                        // y=0 is Top (-1), y=drawHeight is Bottom (+1)
+                        const yNorm = (y / drawHeight - 0.5) * 2.0;
+
+                        // Speed on sphere = sqrt(1 - y^2) (cosine)
+                        // Absolute speed = cosine * height
+                        let val = Math.sqrt(Math.max(0, 1.0 - yNorm * yNorm));
+                        val *= centerHeight; // Scale by strip height
+
+                        // Screen Y position
+                        const screenY = topY + y;
+
+                        const xPos = cx + val * (w * 0.4);
+                        if (y == 0) ctx2d.moveTo(xPos, screenY);
+                        else ctx2d.lineTo(xPos, screenY);
+                    }
+
+
+                    ctx2d.stroke();
+
+                    // Label
+                    ctx2d.fillStyle = 'rgba(0, 255, 0, 1)';
+                    ctx2d.font = '12px monospace';
+                    ctx2d.fillText("Theoretical Velocity (Cos/Circle)", cx + 10, 20);
+                }
+
+                // --- DATA DEBUG OVERLAY ---
+                const showDebug = document.getElementById('showDebugLines').checked;
+                if (showDebug && zData) {
+                    // Draw raw analysis data over the image
+                    // Loop X
+                    const w = overlay.width;
+                    const h = overlay.height;
+                    const scaleX = canvas.width / imageWidth; // Should be 1 if canvas resized
+
+                    ctx2d.fillStyle = 'rgba(255, 0, 0, 0.3)';
+
+                    for (let x = 0; x < imageWidth; x++) {
+                        const idx = x * 4;
+                        const top = zData.data[idx + 0];
+                        const heightVal = zData.data[idx + 1];
+
+                        if (heightVal > 0.001) {
+                            // Draw Rect
+                            // Y start = top * h
+                            // Y height = heightVal * h
+                            const sy = top * h;
+                            const sh = heightVal * h;
+                            const sx = x * scaleX;
+
+                            ctx2d.fillRect(sx, sy, 1, sh);
+                        }
+                    }
+
+                    ctx2d.fillStyle = 'white';
+                    ctx2d.fillText("Red Overlay = Analysis Data", 10, 20);
+                }
+
+                // Camera
+                gl.uniform2f(uLocs.camOffset, cam.x, cam.y);
+                gl.uniform1f(uLocs.camZoom, cam.zoom);
+
+                // Lighting
+                gl.uniform1i(uLocs.useAmbient, ui.useAmbient.checked ? 1 : 0);
+                gl.uniform1i(uLocs.useSpotlight, ui.useSpotlight.checked ? 1 : 0);
+                gl.uniform1f(uLocs.lightInt, parseFloat(ui.lightInt.value));
+                gl.uniform1f(uLocs.lightFOV, parseFloat(ui.lightFOV.value));
+                gl.uniform1f(uLocs.lightDecay, parseFloat(ui.lightDecay.value));
+
+                gl.enableVertexAttribArray(locPos);
+                gl.bindBuffer(gl.ARRAY_BUFFER, bufPos);
+                gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
+
+                gl.enableVertexAttribArray(locUV);
+                gl.bindBuffer(gl.ARRAY_BUFFER, bufUV);
+                gl.vertexAttribPointer(locUV, 2, gl.FLOAT, false, 0, 0);
+
+                gl.enable(gl.BLEND);
+                gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+                gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+                requestAnimationFrame(render);
+            }
+            requestAnimationFrame(render);
+        }
+        main();
+    </script>
+</body>
+
+</html>
